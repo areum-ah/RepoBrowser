@@ -14,11 +14,11 @@ export async function POST(req) {
     // files, never under the commit's own key.
     const tree = await loadTree(owner, repo, sha);
     const key = analysisKey(owner, repo, sha, tree);
-    const cached = cache.get(key);
+    const cached = await cache.get(key);
     if (cached) return new Response(cached, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
     // `peek` only returns a cached overview and never calls the model.
     if (body.peek) return new Response(null, { status: 204 });
-    const access = resolveAccess(req, { owner, repo });
+    const access = await resolveAccess(req, { owner, repo });
 
     const meta = await loadRepo(owner, repo);
     const { files, analysis } = tree;
@@ -56,7 +56,9 @@ Use markdown with these sections, keeping each tight:
       max_tokens: 2500,
       signal: req.signal,
       messages: [{ role: "user", content: prompt }],
-      onDone: (text) => text && cache.set(key, text),
+      onDone: async (text) => {
+        if (text) await cache.set(key, text);
+      },
     });
     return new Response(stream, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
   } catch (error) {
