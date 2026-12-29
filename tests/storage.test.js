@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { TTLCache } from "../lib/cache.js";
-import { getStorage } from "../lib/storage.js";
+import { getStorage, RedisStore } from "../lib/storage.js";
 
 const directory = mkdtempSync(join(tmpdir(), "repobrowser-test-"));
 
@@ -90,6 +90,103 @@ test("wrap deduplicates concurrent requests", async () => {
 
   assert.equal(calls, 1);
   assert.deepEqual(results, Array(10).fill("result"));
+});
+
+test("wrap treats cache read failures as cache misses", async () => {
+  const cache = new TTLCache({ name: "read-failure-test" });
+
+  cache.storage.cacheGet = async () => {
+    throw new Error("Redis unavailable");
+  };
+
+  let calls = 0;
+
+  const result = await cache.wrap("key", async () => {
+    calls++;
+    return "fresh result";
+  });
+
+  assert.equal(result, "fresh result");
+  assert.equal(calls, 1);
+});
+
+test("wrap returns computed value when cache write fails", async () => {
+  const cache = new TTLCache({ name: "write-failure-test" });
+
+  cache.storage.cacheSet = async () => {
+    throw new Error("Redis unavailable");
+  };
+
+  const result = await cache.wrap("key", async () => "fresh result");
+
+  assert.equal(result, "fresh result");
+});
+
+test("wrap propagates errors from the original function", async () => {
+  const cache = new TTLCache({ name: "function-error-test" });
+
+  await assert.rejects(
+    cache.wrap("key", async () => {
+      throw new Error("Function failed");
+    }),
+    { message: "Function failed" }
+  );
+});
+
+test("wrap deduplicates concurrent requests during delayed cache reads", async () => {
+  const cache = new TTLCache({ name: "delayed-read-test" });
+
+  let calls = 0;
+
+  cache.storage.cacheGet = async () => {
+    await new Promise(resolve => setTimeout(resolve, 50));
+    return undefined;
+  };
+
+  cache.storage.cacheSet = async () => {};
+
+  const fetchData = async () => {
+    calls++;
+    return "result";
+  };
+
+  const results = await Promise.all(
+    Array.from({ length: 10 }, () =>
+      cache.wrap("same-key", fetchData)
+    )
+  );
+
+  assert.equal(calls, 1);
+  assert.deepEqual(results, Array(10).fill("result"));
+});
+
+test("Redis cacheGet preserves empty arrays", async () => {
+  let receivedScript;
+
+  const mockRedis = {
+    eval: async (script) => {
+      receivedScript = script;
+
+      return {
+        found: true,
+        value: "[]",
+      };
+    },
+  };
+
+  const redisStore = new RedisStore(
+    "https://example.upstash.io",
+    "test-token",
+    mockRedis
+  );
+
+  const result = await redisStore.cacheGet(
+    "empty-array-test",
+    "test-key"
+  );
+
+  assert.deepEqual(result, []);
+  assert.match(receivedScript, /value\s*=\s*value/);
 });
 
 test.after(() => {

@@ -88,6 +88,15 @@ To use SQLite:
 ```env
 STORAGE_BACKEND=sqlite
 SQLITE_PATH=.data/repobrowser.sqlite
+```
+
+To use Upstash Redis:
+
+```env
+STORAGE_BACKEND=redis
+UPSTASH_REDIS_REST_URL=https://your-redis-url
+UPSTASH_REDIS_REST_TOKEN=your-redis-token
+```
 
 ### Running a public demo
 
