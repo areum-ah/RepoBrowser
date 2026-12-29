@@ -465,11 +465,7 @@ export default function Workspace({ repo, tree, ai, initialFile, switchingRef, o
       )}
       {repo.lazy && !repo.complete && (
         <p className="px-3 py-2 text-[11px] text-fg-2 border-b border-line" role="status">
-          {tree.crawl === "crawling"
-            ? `Large repository: listing folders in the background (${repo.dirs?.length ?? 0} to go).`
-            : `Large repository: ${repo.dirs?.length ?? 0} folders load when you open them${
-                tree.crawl === "paused" ? ". Background listing stopped to stay within GitHub's rate limit" : ""
-              }.`}
+          Large repository: folders load when you open them ({repo.dirs?.length ?? 0} not opened yet).
         </p>
       )}
       <div className="flex-1 min-h-0">

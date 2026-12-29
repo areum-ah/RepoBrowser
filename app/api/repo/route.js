@@ -1,4 +1,4 @@
-import { parseRepoUrl, loadRepo, loadRepoTree, crawlPolicy } from "@/lib/github.js";
+import { parseRepoUrl, loadRepo, loadRepoTree } from "@/lib/github.js";
 import { jsonError } from "@/lib/llm.js";
 
 // Fast path: repo metadata, branches and the file tree. File contents and
@@ -13,7 +13,7 @@ export async function POST(req) {
 
     const meta = await loadRepo(parsed.owner, parsed.repo, ref || parsed.ref);
     const tree = await loadRepoTree(meta);
-    return Response.json({ ...meta, ...tree, crawl: crawlPolicy() });
+    return Response.json({ ...meta, ...tree });
   } catch (error) {
     console.error("POST /api/repo:", error);
     return jsonError(error.message, error.status || 500);

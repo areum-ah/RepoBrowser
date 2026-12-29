@@ -44,13 +44,13 @@ export interface RepoData {
   truncated: boolean;
   analysis: { languages: LanguageStat[]; totalFiles: number; totalSize: number };
   sizeKb?: number;
-  // Lazy trees start with the root folder; `dirs` are the folders not listed yet.
+  // Huge repos start with the root folder; `dirs` are the folders not listed yet, and
+  // `complete` is false until every folder is listed.
   lazy?: boolean;
   complete?: boolean;
   dirs?: DirItem[];
-  // Folders listed one level only, which the crawl lists again with their subtree.
-  partial?: string[];
-  crawl?: { budget: number; reserve: number };
+  // The server's tree index for this commit (changes if the server started a new one).
+  indexId?: string;
 }
 
 // One folder listing from /api/tree.
@@ -58,10 +58,7 @@ export interface DirListing {
   path: string;
   files: FileItem[];
   dirs: DirItem[];
-  complete: boolean;
-  calls?: number;
-  deferred?: boolean;
-  rate?: { limit: number | null; remaining: number | null; reset: number | null };
+  indexId?: string;
 }
 
 export type Loadable<T> =

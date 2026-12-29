@@ -11,7 +11,8 @@ interface Props {
   // Lazily loaded repos: folders not listed yet, and how to list one.
   dirs?: DirItem[];
   loadingDirs?: Set<string>;
-  failedDirs?: Set<string>;
+  // Folders whose listing failed, with the reason (for example GitHub's rate limit).
+  failedDirs?: Map<string, string>;
   onExpandDir?: (path: string) => void;
   activePath: string | null;
   problems: Map<string, { count: number; worst: Severity }>;
@@ -109,8 +110,8 @@ function FileTree({ files, dirs = NO_DIRS, loadingDirs, failedDirs, onExpandDir,
           {open && node.pending && (
             <div style={{ paddingLeft: 8 + (depth + 1) * 12 + 19 }} className="h-7 flex items-center text-[12px] text-muted">
               {failedDirs?.has(node.path) ? (
-                <button onClick={() => onExpandDir?.(node.path)} className="underline hover:text-fg-2">
-                  Couldn&apos;t load this folder. Retry
+                <button onClick={() => onExpandDir?.(node.path)} className="underline hover:text-fg-2 text-left" title={failedDirs.get(node.path)}>
+                  {failedDirs.get(node.path)?.startsWith("GitHub API limit") ? failedDirs.get(node.path) : "Couldn't load this folder."} Retry
                 </button>
               ) : (
                 "Loading…"
