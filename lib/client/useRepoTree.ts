@@ -31,13 +31,14 @@ export function useRepoTree(repo: RepoData | null, setRepo: (update: (prev: Repo
     (sha: string, listing: DirListing) => {
       setRepo((prev) => {
         if (!prev || prev.sha !== sha || !prev.lazy) return prev;
-        const current = { files: prev.files, dirs: prev.dirs ?? [] };
+        const current = { files: prev.files, dirs: prev.dirs ?? [], listed: prev.listed ?? [] };
         const next = applyListing(current, listing);
         if (next === current && listing.indexId === prev.indexId) return prev;
         return {
           ...prev,
           files: next.files,
           dirs: next.dirs,
+          listed: next.listed,
           complete: next.dirs.length === 0,
           indexId: listing.indexId ?? prev.indexId,
           analysis: next.files === prev.files ? prev.analysis : analyzeRepoLanguages(next.files),

@@ -1,4 +1,4 @@
-import { loadTree, loadFiles, isCodeFile, withLineNumbers, repoParams } from "@/lib/github.js";
+import { loadTree, loadFiles, isCodeFile, withLineNumbers, repoParams, analysisKey } from "@/lib/github.js";
 import { complete, extractJsonArrayWithStats, jsonError } from "@/lib/llm.js";
 import { sharedCache } from "@/lib/cache.js";
 import { resolveAccess } from "@/lib/access.js";
@@ -90,7 +90,6 @@ export async function POST(req) {
     return jsonError(error.message, 400);
   }
   const { owner, repo, sha } = params;
-  const key = `${owner}/${repo}@${sha}`;
   const encoder = new TextEncoder();
 
   const stream = new ReadableStream({
@@ -106,6 +105,10 @@ export async function POST(req) {
         } catch {}
       };
       try {
+        // A huge repo with only some folders listed is scanned as it stands, and the result is
+        // cached for that exact set of files, never under the commit's own key.
+        const tree = await loadTree(owner, repo, sha);
+        const key = analysisKey(owner, repo, sha, tree);
         const cached = cache.get(key);
         if (cached) {
           send({ type: "start", files: cached.files, total: cached.total });
@@ -125,8 +128,7 @@ export async function POST(req) {
           return;
         }
 
-        const { files } = await loadTree(owner, repo, sha);
-        const selected = files
+        const selected = tree.files
           .filter((f) => isCodeFile(f.path))
           .map((f) => ({ ...f, score: priority(f.path, f.size) }))
           .sort((a, b) => b.score - a.score)

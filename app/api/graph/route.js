@@ -1,4 +1,4 @@
-import { loadTree, loadFiles, isCodeFile, repoParams } from "@/lib/github.js";
+import { loadTree, loadFiles, isCodeFile, repoParams, analysisKey } from "@/lib/github.js";
 import { buildImportGraph } from "@/lib/deps.js";
 import { sharedCache } from "@/lib/cache.js";
 import { jsonError } from "@/lib/llm.js";
@@ -10,8 +10,8 @@ export async function POST(req) {
   try {
     const { owner, repo, sha } = repoParams(await req.json());
     const tree = await loadTree(owner, repo, sha);
-    // A lazily listed tree grows, so key its graph by how much of it is known.
-    const key = `${owner}/${repo}@${sha}${tree.complete ? "" : `#${tree.files.length}`}`;
+    // A partial tree (a huge repo, listed folder by folder) gets a key for exactly its files.
+    const key = analysisKey(owner, repo, sha, tree);
     const graph = await cache.wrap(key, async () => {
       const { files } = tree;
       const code = files.filter((f) => isCodeFile(f.path) && f.size < 200000).map((f) => f.path);

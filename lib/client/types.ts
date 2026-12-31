@@ -49,6 +49,8 @@ export interface RepoData {
   lazy?: boolean;
   complete?: boolean;
   dirs?: DirItem[];
+  // Folders whose own entries are listed.
+  listed?: string[];
   // The server's tree index for this commit (changes if the server started a new one).
   indexId?: string;
 }

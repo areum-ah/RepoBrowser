@@ -7,22 +7,30 @@ export interface LazyTree {
   files: FileItem[];
   // Folders known but not listed yet.
   dirs: DirItem[];
+  // Folders whose own entries are listed (from the server, never guessed from the files).
+  listed: string[];
 }
 
-// Adds one folder listing: its files, and its subfolders as folders still to list. A commit
-// never changes, so a listing only ever adds. Returns the same object when nothing changed.
+// Adds one folder listing: its files, and its subfolders that aren't listed as folders still
+// to list. A commit never changes, so a listing only ever adds. Returns the same object when
+// nothing changed.
 export function applyListing(tree: LazyTree, listing: DirListing): LazyTree {
   const known = new Set(tree.files.map((f) => f.path));
   const added = listing.files.filter((f) => !known.has(f.path));
+  const listedBefore = new Set(tree.listed);
+  const newlyListed = !listedBefore.has(listing.path);
   const wasPending = tree.dirs.some((d) => d.path === listing.path);
   const pending = new Set(tree.dirs.map((d) => d.path));
-  // A subfolder that has files already was listed before (say, on the way to a file opened
-  // from a link), so it isn't pending again.
-  const listed = listing.dirs.length ? new Set(tree.files.map((f) => f.path.slice(0, Math.max(0, f.path.lastIndexOf("/"))))) : null;
-  const newDirs = listing.dirs.filter((d) => !pending.has(d.path) && !listed!.has(d.path));
-  if (!added.length && !wasPending && !newDirs.length) return tree;
+  // A subfolder is pending unless the server said it is listed. One that only holds files we
+  // know of (someone opened a file deeper down) still has entries of its own to list.
+  const newDirs = listing.dirs.filter((d) => !pending.has(d.path) && !listedBefore.has(d.path));
+  if (!added.length && !wasPending && !newDirs.length && !newlyListed) return tree;
   const dirs = [...(wasPending ? tree.dirs.filter((d) => d.path !== listing.path) : tree.dirs), ...newDirs];
-  return { files: added.length ? [...tree.files, ...added] : tree.files, dirs };
+  return {
+    files: added.length ? [...tree.files, ...added] : tree.files,
+    dirs,
+    listed: newlyListed ? [...tree.listed, listing.path] : tree.listed,
+  };
 }
 
 // For a search typed as a path ("drivers/net/e1000"), the deepest pending folder on that
