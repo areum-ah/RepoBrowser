@@ -1,4 +1,4 @@
-import { loadRepo, loadTree, loadFiles, repoParams } from "@/lib/github.js";
+import { loadRepo, loadTree, loadFiles, repoParams, analysisKey } from "@/lib/github.js";
 import { isManifest } from "@/lib/deps.js";
 import { sharedCache } from "@/lib/cache.js";
 import { streamText, jsonError } from "@/lib/llm.js";
@@ -10,13 +10,18 @@ export async function POST(req) {
   try {
     const body = await req.json();
     const { owner, repo, sha } = repoParams(body);
-    const cached = cache.get(`${owner}/${repo}@${sha}`);
+    // An overview of a huge repo with only some folders listed is cached for that exact set of
+    // files, never under the commit's own key.
+    const tree = await loadTree(owner, repo, sha);
+    const key = analysisKey(owner, repo, sha, tree);
+    const cached = cache.get(key);
     if (cached) return new Response(cached, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
     // `peek` only returns a cached overview and never calls the model.
     if (body.peek) return new Response(null, { status: 204 });
     const access = resolveAccess(req, { owner, repo });
 
-    const [meta, { files, analysis }] = await Promise.all([loadRepo(owner, repo), loadTree(owner, repo, sha)]);
+    const meta = await loadRepo(owner, repo);
+    const { files, analysis } = tree;
     const paths = files.map((f) => f.path);
     const readme = paths.find((p) => /^readme(\.\w+)?$/i.test(p));
     const manifests = paths.filter((p) => isManifest(p) && p.split("/").length <= 2).slice(0, 4);
@@ -30,7 +35,7 @@ export async function POST(req) {
 
     const prompt = `Write an overview of the GitHub repository ${owner}/${repo} for a developer who is about to read its code.
 
-Description: ${meta.description || "none"}
+Description: ${meta.description || "none"}${tree.complete ? "" : `\nOnly part of this repository's file tree is listed so far (${files.length} files). Say so, and don't guess about folders that aren't listed.`}
 Languages: ${analysis.languages.slice(0, 6).map((l) => `${l.name} ${l.percentage}%`).join(", ")}
 Top-level layout (entry: file count):
 ${Object.entries(dirs).sort((a, b) => b[1] - a[1]).slice(0, 30).map(([d, n]) => `- ${d}: ${n}`).join("\n")}
@@ -51,7 +56,7 @@ Use markdown with these sections, keeping each tight:
       max_tokens: 2500,
       signal: req.signal,
       messages: [{ role: "user", content: prompt }],
-      onDone: (text) => text && cache.set(`${owner}/${repo}@${sha}`, text),
+      onDone: (text) => text && cache.set(key, text),
     });
     return new Response(stream, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
   } catch (error) {

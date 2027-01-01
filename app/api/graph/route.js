@@ -1,4 +1,4 @@
-import { loadTree, loadFiles, isCodeFile, repoParams } from "@/lib/github.js";
+import { loadTree, loadFiles, isCodeFile, repoParams, analysisKey } from "@/lib/github.js";
 import { buildImportGraph } from "@/lib/deps.js";
 import { loadConfigs } from "@/lib/tsconfig.js";
 import { sharedCache } from "@/lib/cache.js";
@@ -10,8 +10,11 @@ const MAX_FILES = 600;
 export async function POST(req) {
   try {
     const { owner, repo, sha } = repoParams(await req.json());
-    const graph = await cache.wrap(`${owner}/${repo}@${sha}`, async () => {
-      const { files } = await loadTree(owner, repo, sha);
+    const tree = await loadTree(owner, repo, sha);
+    // A partial tree (a huge repo, listed folder by folder) gets a key for exactly its files.
+    const key = analysisKey(owner, repo, sha, tree);
+    const graph = await cache.wrap(key, async () => {
+      const { files } = tree;
       const code = files.filter((f) => isCodeFile(f.path) && f.size < 200000).map((f) => f.path);
       const hasGoMod = files.some((f) => f.path === "go.mod");
       const analysed = code.slice(0, MAX_FILES);

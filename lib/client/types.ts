@@ -12,6 +12,12 @@ export interface FileItem {
   size: number;
 }
 
+// A folder that is known but not listed yet (huge repos load lazily).
+export interface DirItem {
+  path: string;
+  sha?: string;
+}
+
 export interface LanguageStat {
   name: string;
   count: number;
@@ -37,6 +43,24 @@ export interface RepoData {
   files: FileItem[];
   truncated: boolean;
   analysis: { languages: LanguageStat[]; totalFiles: number; totalSize: number };
+  sizeKb?: number;
+  // Huge repos start with the root folder; `dirs` are the folders not listed yet, and
+  // `complete` is false until every folder is listed.
+  lazy?: boolean;
+  complete?: boolean;
+  dirs?: DirItem[];
+  // Folders whose own entries are listed.
+  listed?: string[];
+  // The server's tree index for this commit (changes if the server started a new one).
+  indexId?: string;
+}
+
+// One folder listing from /api/tree.
+export interface DirListing {
+  path: string;
+  files: FileItem[];
+  dirs: DirItem[];
+  indexId?: string;
 }
 
 export type Loadable<T> =
