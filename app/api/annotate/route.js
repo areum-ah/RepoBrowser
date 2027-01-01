@@ -15,7 +15,17 @@ export async function POST(req) {
 
     const key = `${owner}/${repo}@${sha}:${path}`;
     // `peek` only returns what's already cached and never calls the model.
-    if (body.peek) return Response.json({ path, annotations: (await cache.get(key)) ?? null });
+    if (body.peek) {
+      let annotations = null;
+
+      try {
+        annotations = (await cache.get(key)) ?? null;
+      } catch (error) {
+        console.warn("Annotation cache read failed:", error.message);
+      }
+
+      return Response.json({ path, annotations });
+    }
 
     const annotations = await cache.wrap(key, async () => {
       const access = await resolveAccess(req, { owner, repo });
